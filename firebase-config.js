@@ -11,6 +11,6 @@ export const firebaseConfig = {
   authDomain: "casequery-735e2.firebaseapp.com",
   projectId: "casequery-735e2",
   storageBucket: "casequery-735e2.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  messagingSenderId: "461284269588",
+  appId: "1:461284269588:web:5ae592b7c8b2e2a2315101"
 };
