@@ -7,7 +7,7 @@
 // These values are NOT secrets — they only identify your project. Your data is protected by the
 // Authentication + Firestore security rules (see firestore.rules), not by hiding this file.
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
+  apiKey: "AIzaSyCeKAeLDJLtqlgoHElS9nQuXz0kmqSkXoU",
   authDomain: "casequery-735e2.firebaseapp.com",
   projectId: "casequery-735e2",
   storageBucket: "casequery-735e2.firebasestorage.app",
