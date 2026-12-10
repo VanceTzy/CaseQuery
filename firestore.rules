@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ------------------------------------------------------------------
+       ROLES live in users/{uid}.role  ("learner" | "teacher" | "admin").
+       A missing role means learner. Only an administrator can change a
+       role, so nobody can promote themselves. A disabled account loses
+       all write access.
+       Because there is no custom server, these rules ARE the backend
+       permission layer: the Teacher Dashboard hiding buttons is only
+       a convenience, never the protection.
+       ------------------------------------------------------------------ */
+    function signedIn() { return request.auth != null; }
+    function myProfile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function myRole() { return hasProfile() ? myProfile().get('role', 'learner') : 'learner'; }
+    function amDisabled() { return hasProfile() && myProfile().get('disabled', false) == true; }
+    function isAdmin() { return signedIn() && myRole() == 'admin' && !amDisabled(); }
+    function isTeacher() { return signedIn() && myRole() == 'teacher' && !amDisabled(); }
+    function isStaff() { return isAdmin() || isTeacher(); }
+
+    /* ------------------------------ users ------------------------------ */
+    match /users/{uid} {
+      // you can read your own profile; teachers and administrators can read learners' (progress, scores, email)
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+
+      // a new account can only ever be created as an active learner
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'learner'
+        && request.resource.data.disabled == false
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'role', 'disabled', 'createdAt', 'updatedAt', 'lastSeen', 'progress', 'stats']);
+
+      allow update: if signedIn() && (
+        // the owner: their own profile data and progress, never role / disabled
+        (request.auth.uid == uid && !amDisabled()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'email', 'progress', 'stats', 'updatedAt', 'lastSeen']))
+        // a teacher: switch a LEARNER's access on or off (cannot touch staff, cannot change roles)
+        || (isTeacher() && request.auth.uid != uid && resource.data.get('role', 'learner') == 'learner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabled', 'updatedAt']))
+        // an administrator: roles and access for other people (never their own role, so the last admin cannot lock themselves out)
+        || (isAdmin() && request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'disabled', 'updatedAt'])
+          && request.resource.data.get('role', 'learner') in ['learner', 'teacher', 'admin'])
+      );
+
+      allow delete: if false;
+    }
+
+    /* --------------------------- leaderboard --------------------------- */
+    // Public: anyone can read; a signed-in, active user can only write their own entry.
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create, update: if signedIn() && request.auth.uid == uid && !amDisabled()
+        && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'xp', 'sqlXp', 'bugXp', 'solved', 'updatedAt'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40
+        && request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 500
+        && request.resource.data.xp is int && request.resource.data.xp >= 0 && request.resource.data.xp <= 50000
+        && request.resource.data.sqlXp is int && request.resource.data.sqlXp >= 0 && request.resource.data.sqlXp <= 50000
+        && request.resource.data.bugXp is int && request.resource.data.bugXp >= 0 && request.resource.data.bugXp <= 50000
+        && request.resource.data.sqlXp + request.resource.data.bugXp == request.resource.data.xp
+        && request.resource.data.solved is int && request.resource.data.solved >= 0 && request.resource.data.solved <= 200;
+      allow delete: if false;
+    }
+
+    /* ------------------------------- cases -------------------------------
+       cases/{id} holds teacher-written cases (builtIn:false) and metadata
+       overlays for the cases that ship in the code (builtIn:true).
+       Learners and guests can read ONLY approved cases.
+       Lifecycle: draft -> pending -> approved | rejected (with feedback).
+       The author can edit a draft/rejected/approved case (editing an
+       approved case sends it back to pending). Someone else must review it;
+       only an administrator may approve their own case. */
+    function caseKeys() {
+      return ['id', 'track', 'title', 'desc', 'briefing', 'difficulty', 'minutes', 'concepts', 'instructions', 'objectives', 'hints',
+              'assist', 'metaLine', 'enabled', 'status', 'feedback', 'builtIn', 'createdBy', 'createdByName', 'createdAt', 'updatedAt',
+              'updatedBy', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'submittedAt', 'tablesJson', 'expectJson', 'match', 'maxRows',
+              'relation', 'culpritName', 'culpritUsername', 'referenceQuery', 'file', 'code', 'console', 'bugs', 'refs'];
+    }
+    function overlayKeys() {
+      return ['title', 'desc', 'briefing', 'instructions', 'objectives', 'hints', 'difficulty', 'enabled', 'updatedAt', 'updatedBy', 'id', 'builtIn', 'status'];
+    }
+    function validCase(d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.difficulty in ['Easy', 'Medium', 'Hard']
+        && d.desc is string && d.desc.size() <= 2000;
+    }
+
+    match /cases/{caseId} {
+      allow read: if resource.data.status == 'approved' || isStaff();
+
+      allow create: if isStaff() && request.resource.data.keys().hasOnly(caseKeys()) && validCase(request.resource.data) && (
+        // a new teacher-written case starts as a draft or goes straight to review, never as approved
+        (request.resource.data.get('builtIn', false) == false
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.status in ['draft', 'pending'])
+        // metadata overlay for a case that ships in the code
+        || (request.resource.data.get('builtIn', false) == true && request.resource.data.status == 'approved')
+      );
+
+      allow update: if isStaff() && (
+        // 1. the author edits their own case, or submits it for review
+        (resource.data.get('builtIn', false) == false
+          && resource.data.createdBy == request.auth.uid
+          && resource.data.status in ['draft', 'rejected', 'approved']
+          && request.resource.data.get('builtIn', false) == false
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.status in ['draft', 'pending']
+          && request.resource.data.keys().hasOnly(caseKeys())
+          && validCase(request.resource.data))
+        // 2. review: a different staff member (or an administrator) approves or rejects a pending case
+        || (resource.data.get('builtIn', false) == false
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['approved', 'rejected']
+          && (resource.data.createdBy != request.auth.uid || isAdmin())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'feedback', 'reviewedBy', 'reviewedByName', 'reviewedAt']))
+        // 3. any staff member can enable / disable a module
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled', 'updatedAt', 'updatedBy'])
+        // 4. edit the text / difficulty overlay of a built-in case
+        || (resource.data.get('builtIn', false) == true
+          && request.resource.data.get('builtIn', false) == true
+          && request.resource.data.status == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(overlayKeys())
+          && validCase(request.resource.data))
+      );
+
+      // a teacher can delete their own unpublished cases; only an administrator can delete anything else (never built-ins)
+      allow delete: if isStaff() && resource.data.get('builtIn', false) == false
+        && ((resource.data.createdBy == request.auth.uid && resource.data.status in ['draft', 'rejected']) || isAdmin());
+    }
+  }
+}

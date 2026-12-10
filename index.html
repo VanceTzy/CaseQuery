@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CASEQUERY — Prototype</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/alasql/4.6.6/alasql.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- ================= LANDING ================= -->
+<section class="screen active" id="screen-landing">
+  <div class="nav-bar">
+    <div class="logo" onclick="go('dashboard')"><span class="logo-mark">::CQ</span><span class="logo-name">CASEQUERY</span></div>
+    <div class="nav-links">
+      <span>Features</span><span>Gameplay</span><span>FAQ</span>
+      <div class="user-slot" data-guest="login"></div>
+      <button class="btn btn-accent" onclick="go('dashboard')">INITIALIZE SESSION</button>
+    </div>
+  </div>
+  <div class="hero">
+    <div class="hero-text">
+      <span class="badge badge-green mono">DECRYPT SYSTEM // ACTIVE</span>
+      <h1>Solve digital crimes with code.</h1>
+      <p class="sub">Enter the grid. Dive into dark servers, patch broken programs, and execute raw queries to hunt down shadow actors. Become the ultimate cyber-detective.</p>
+      <div class="cta-group">
+        <button class="btn btn-primary" id="heroStart" onclick="go('dashboard')">CONTINUE AS GUEST</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('features-anchor').scrollIntoView({behavior:'smooth'})">WATCH MISSION DEBRIEF</button>
+      </div>
+      <p class="guest-note" id="guestNote">No account needed — play the intro cases right away as a guest. <button class="link-btn" onclick="openAuth('login')">Log in</button> or <button class="link-btn" onclick="openAuth('register')">create a free account</button> to unlock every case and join the leaderboard.</p>
+    </div>
+    <div class="hero-image">
+      <div class="hero-image-inner">
+        <div class="glow-line"></div>
+        <div class="silhouette"></div>
+      </div>
+    </div>
+  </div>
+  <div class="features" id="features-anchor">
+    <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:center;">
+      <span class="section-eyebrow mono" style="color:var(--blue)">CHOOSE YOUR WEAPON</span>
+      <h2 class="section-title">Core Specializations</h2>
+    </div>
+    <div class="features-grid">
+      <button class="mode-card" onclick="openSqlCase(401)" style="text-align:left;">
+        <div class="mode-icon" style="background:rgba(16,185,129,.16);border-color:var(--green);color:var(--green);">
+          <svg class="icon" viewBox="0 0 24 24" width="24" height="24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+        </div>
+        <h3>SQL Detective</h3>
+        <p>Exfiltrate records, join fragmented logs, and reconstruct user histories. Solve the case using pure database analysis.</p>
+        <span class="mode-mono" style="color:var(--green)">MODULE ACTIVE // SELECT * FROM evidence;</span>
+      </button>
+      <button class="mode-card" onclick="openBugCase(501)" style="text-align:left;">
+        <div class="mode-icon" style="background:rgba(37,99,235,.16);border-color:var(--blue);color:var(--blue);">
+          <svg class="icon" viewBox="0 0 24 24" width="24" height="24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+        </div>
+        <h3>Bug Hunter</h3>
+        <p>Isolate memory leaks, intercept logic errors, and debug malicious payloads. Fix the system before the counter hits zero.</p>
+        <span class="mode-mono" style="color:var(--blue)">MODULE ACTIVE // try { debug() } catch { panic }</span>
+      </button>
+    </div>
+  </div>
+  <div class="how">
+    <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:center;">
+      <span class="section-eyebrow mono" style="color:var(--green)">PROTOCOL PIPELINE</span>
+      <h2 class="section-title">How To Solve A Case</h2>
+    </div>
+    <div class="steps-row">
+      <div class="step"><span class="num">01</span><h4>Investigate</h4><p>Read the case file dossier, trace logs, IP records and witness timestamps.</p></div>
+      <div class="step"><span class="num">02</span><h4>Query &amp; Debug</h4><p>Compose SQL operations or inject code fixes into our live terminal compiler.</p></div>
+      <div class="step"><span class="num">03</span><h4>Close File</h4><p>Validate proof of work, extract the cryptographic key, and claim your XP reward.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DASHBOARD (track view: SQL Detective / Bug Hunter) ================= -->
+<section class="screen" id="screen-dashboard">
+  <header class="cq-top" data-shell="top"></header>
+  <div class="cq-body">
+    <aside class="cq-side" data-shell="side"></aside>
+    <main class="cq-main" id="dashMain">
+    </main>
+  </div>
+</section>
+
+<!-- ================= SQL DETECTIVE GAMEPLAY ================= -->
+<section class="screen" id="screen-sql">
+  <div class="game-header">
+    <div class="header-left">
+      <button class="back-link" onclick="go('dashboard')"><svg class="icon" width="14" height="14" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to Cases</button>
+      <div class="logo" onclick="go('dashboard')"><span class="logo-mark" style="font-size:0.875rem;padding:0.375rem 0.5rem;">::CQ</span><span class="logo-name" style="font-size:0.8125rem;">CASEQUERY</span></div>
+    </div>
+    <div class="player-info">
+      <button class="side-toggle-btn" id="sideToggleBtn" onclick="toggleSideBySide()"><svg class="icon" width="13" height="13" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/></svg>Side by Side</button>
+      <div class="pane-selector hidden" id="paneSelector">
+        <button class="pane-chip active" id="paneChip1" onclick="selectPane(1)">Tab 1</button>
+        <button class="pane-chip" id="paneChip2" onclick="selectPane(2)">Tab 2</button>
+      </div>
+      <div class="case-xp">
+        <span class="mono" style="font-size:0.6875rem;"><span style="color:var(--text-3)">CASE </span><span id="sqlCaseNum" style="color:var(--rose);font-weight:700;">#401</span></span>
+        <div class="divider-v"></div>
+        <span class="mono" style="font-size:0.6875rem;color:var(--green)" id="sqlXpTag">150 XP</span>
+      </div>
+    </div>
+  </div>
+  <div class="tab-bar-pro" id="sqlTabButtons"></div>
+  <div class="sql-content-wrap" id="sqlContentWrap"></div>
+  <div class="status-bar">
+    <div style="display:flex;gap:1rem;align-items:center;"><span style="display:flex;gap:0.25rem;align-items:center;"><span class="dot" style="width:0.375rem;height:0.375rem;background:var(--green)"></span>CONNECTED</span><span>casequery_db</span></div>
+    <div style="display:flex;gap:1rem;"><span>SQL Dialect: PostgreSQL-style</span><span>UTF-8</span></div>
+  </div>
+</section>
+
+<!-- ================= BUG HUNTER GAMEPLAY (Java) ================= -->
+<section class="screen" id="screen-bug">
+  <div class="game-header">
+    <div class="header-left">
+      <button class="back-link" onclick="go('dashboard')"><svg class="icon" width="14" height="14" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to Cases</button>
+      <div class="logo" onclick="go('dashboard')"><span class="logo-mark" style="font-size:0.875rem;padding:0.375rem 0.5rem;">::CQ</span><span class="logo-name" style="font-size:0.8125rem;">CASEQUERY</span></div>
+    </div>
+    <div class="player-info">
+      <button class="side-toggle-btn" id="bugSideToggleBtn" onclick="toggleBugSideBySide()"><svg class="icon" width="13" height="13" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/></svg>Side by Side</button>
+      <div class="pane-selector hidden" id="bugPaneSelector">
+        <button class="pane-chip active" id="bugPaneChip1" onclick="selectBugPane(1)">Tab 1</button>
+        <button class="pane-chip" id="bugPaneChip2" onclick="selectBugPane(2)">Tab 2</button>
+      </div>
+      <div class="case-xp">
+        <span class="mono" style="font-size:0.6875rem;"><span style="color:var(--text-3)">CASE </span><span id="bugCaseNum" style="color:var(--rose);font-weight:700;">#501</span></span>
+        <div class="divider-v"></div>
+        <span class="mono" style="font-size:0.6875rem;color:var(--green)" id="bugXpTag">150 XP</span>
+      </div>
+    </div>
+  </div>
+  <div class="tab-bar-pro" id="bugTabButtons"></div>
+  <div class="sql-content-wrap" id="bugContentWrap"></div>
+  <div class="status-bar">
+    <div style="display:flex;gap:1rem;align-items:center;"><span style="display:flex;gap:0.25rem;align-items:center;"><span class="dot" style="width:0.375rem;height:0.375rem;background:var(--green)"></span>COMPILER READY</span><span id="bugStatusFile">casequery_sandbox</span></div>
+    <div style="display:flex;gap:1rem;"><span>Java 17 (OpenJDK)</span><span>UTF-8</span></div>
+  </div>
+</section>
+
+<!-- ================= CASE COMPLETE ================= -->
+<section class="screen" id="screen-complete">
+  <div class="app-header">
+    <div class="logo" onclick="go('dashboard')"><span class="logo-mark">::CQ</span><span class="logo-name">CASEQUERY</span></div>
+    <div class="player-info"><div class="avatar"></div></div>
+  </div>
+  <div class="complete-center">
+    <div class="complete-card">
+      <div class="congrats">
+        <div class="victory-badge"><svg class="icon" width="40" height="40" viewBox="0 0 24 24" style="stroke:var(--green)"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg></div>
+        <h1 id="completeTitle">CASE SOLVED</h1>
+        <span class="sub" id="completeSub"></span>
+      </div>
+      <div class="scoring-area">
+        <div class="stats-list">
+          <div class="stat-row"><span>Hints Used</span><span id="statHints">0</span></div>
+          <div class="stat-row" style="border:none;"><span>Wrong submissions</span><span id="statAttempts">0</span></div>
+        </div>
+        <div class="grade-box"><span class="g" id="statGrade">A</span><span class="l">RATING EVALUATION</span></div>
+      </div>
+      <div class="debrief">
+        <span class="h">POINTS AWARDED</span>
+        <p style="font-size:1.125rem;color:var(--green);font-family:var(--font-mono);font-weight:700;" id="statXp">+0</p>
+      </div>
+      <div class="breakdown" id="completeBreakdown"></div>
+      <div class="case-feedback" id="completeFeedback"></div>
+      <div class="epilogue" id="completeStory"></div>
+      <div class="complete-buttons">
+        <button class="btn btn-primary" id="completeNext" hidden>NEXT CASE &rarr;</button>
+        <button class="btn btn-secondary" onclick="go('dashboard')">BACK TO CASES</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PLAYER PROFILE ================= -->
+<section class="screen" id="screen-profile">
+  <header class="cq-top" data-shell="top"></header>
+  <div class="cq-body">
+    <aside class="cq-side" data-shell="side"></aside>
+    <main class="cq-main" >
+
+      <div class="profile-header">
+        <div class="avatar-lg" id="profileAvatar"></div>
+        <div><h2 id="profileName">GUEST_AGENT</h2><div class="stats-row">RANK: <span id="profileRank" style="color:var(--green)">RECRUIT</span>&nbsp;&nbsp;CASES SOLVED: <span id="profileSolved" style="color:var(--blue)">0/8</span></div></div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-card"><h3>SCORE SUMMARY</h3><div id="profileScore"></div></div>
+        <div class="metric-card"><h3>CONCEPT MASTERY</h3><div id="skillList"></div></div>
+        <div class="metric-card"><h3>RECOMMENDATIONS</h3><div id="profileAdvice"></div></div>
+        <div class="metric-card wide-card"><h3>BADGES</h3><div class="achievements" id="badgeGrid"></div></div>
+      </div>
+        </main>
+  </div>
+</section>
+
+<!-- ================= LEADERBOARD ================= -->
+<section class="screen" id="screen-leaderboard">
+  <header class="cq-top" data-shell="top"></header>
+  <div class="cq-body">
+    <aside class="cq-side" data-shell="side"></aside>
+    <main class="cq-main" id="lbMain">
+    </main>
+  </div>
+</section>
+
+<!-- ================= TEACHER DASHBOARD (teachers and administrators only) ================= -->
+<section class="screen" id="screen-teacher">
+  <header class="cq-top" data-shell="top"></header>
+  <div class="cq-body">
+    <aside class="cq-side" data-shell="side"></aside>
+    <main class="cq-main" id="teacherMain"></main>
+  </div>
+</section>
+
+<!-- ================= LOGIN ================= -->
+<section class="screen" id="screen-login">
+  <div class="auth-page">
+    <div class="auth-visual">
+      <div class="auth-photo" aria-hidden="true">
+        <svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice" class="auth-art">
+          <defs>
+            <linearGradient id="glowlogin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".55"/><stop offset="1" stop-color="#10b981" stop-opacity=".1"/></linearGradient>
+            <linearGradient id="monlogin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3b2e"/><stop offset="1" stop-color="#06130f"/></linearGradient>
+          </defs>
+          <g transform="translate(0,-120)">
+          <rect x="90" y="250" width="430" height="5" rx="2" fill="url(#glowlogin)"/>
+          <rect x="30" y="360" width="250" height="190" rx="6" fill="url(#monlogin)" stroke="#1f6f57" stroke-opacity=".6"/>
+          <rect x="300" y="380" width="230" height="170" rx="6" fill="url(#monlogin)" stroke="#1f6f57" stroke-opacity=".6"/>
+          <g stroke="#34d399" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"><path d="M48 385h90M48 402h150M48 419h70M48 436h130M48 453h110M48 470h160M48 487h80M48 504h140M318 405h80M318 422h130M318 439h60M318 456h110M318 473h90M318 490h120"/></g>
+          <rect x="425" y="190" width="38" height="70" rx="3" fill="none" stroke="#22d3ee" stroke-opacity=".7" stroke-width="3"/>
+          <path d="M392 640c0-70 40-120 100-120s100 50 100 120v260H392z" fill="#05070a"/>
+          <ellipse cx="492" cy="500" rx="78" ry="14" fill="#05070a"/>
+          <path d="M430 495c4-40 28-62 62-62s58 22 62 62z" fill="#05070a"/>
+          </g>
+        </svg>
+      </div>
+      <div class="auth-shade"></div>
+      <div class="auth-visual-top"><div class="logo" onclick="go('landing')"><span class="logo-mark">::CQ</span><span class="logo-name">CASEQUERY</span></div><span class="mono auth-est">EST. 2026</span></div>
+      <div class="auth-visual-bottom">
+        <span class="mono auth-wait"><i></i>THE GRID IS WAITING</span>
+        <h2>The truth doesn&rsquo;t<br>find itself.</h2>
+        <p>Your evidence is secure. Your workspace is saved. Step back into the investigation.</p>
+        <div class="auth-tracks">
+          <div class="auth-track"><svg class="icon" viewBox="0 0 24 24" style="color:var(--green)"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg><b>SQL Detective</b><span>Find the story in the data.</span></div>
+          <div class="auth-track"><svg class="icon" viewBox="0 0 24 24" style="color:var(--blue-2)"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M9 7a3 3 0 0 1 6 0M4 13h4M16 13h4M5 7l3 3M19 7l-3 3M5 19l3-3M19 19l-3-3"/></svg><b>Bug Hunter</b><span>Find the fault in the code.</span></div>
+        </div>
+        <div class="auth-visual-foot mono"><span>CASEQUERY / DIGITAL CRIMES UNIT</span><span>SECURE ACCESS</span></div>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-panel-top mono"><span>IDENTITY PORTAL</span><button class="auth-back" onclick="go('landing')">&larr; Back to home</button></div>
+      <div class="auth-panel-main">
+        <span class="mono auth-eyebrow">RETURNING AGENT / AUTHENTICATION</span>
+        <h1 class="auth-h1">Welcome back, agent.</h1>
+        <p class="auth-lead">Log in to pick up where you left off.</p>
+        <div class="auth-gate" id="loginGate" hidden><svg class="icon" width="18" height="18" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><p id="loginGateText"></p></div>
+        <form id="loginForm" onsubmit="return submitAuth(event,'login')" novalidate>
+          
+          <label class="field"><span>Email address</span><div class="input"><input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div></label>
+          <label class="field"><span>Password</span><div class="input"><input id="loginPass" type="password" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="eye" onclick="togglePass('loginPass',this)" aria-label="Show password"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          
+          <div class="auth-row"><label class="check"><input type="checkbox" id="loginRemember" checked><i></i>Remember this device</label><button type="button" class="link-btn" onclick="authReset()">Forgot password?</button></div>
+          <div class="feedback" id="loginFeedback" role="alert"></div>
+          <button class="auth-submit" type="submit" id="loginSubmit">Log in <span aria-hidden="true">&rarr;</span></button>
+        </form>
+        <div class="auth-or mono"><span>OR CONTINUE WITH</span></div>
+        <div class="auth-social">
+          <button type="button" class="social-btn" data-auth-social onclick="authSocial('github','login')"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Continue with GitHub</button>
+          <button type="button" class="social-btn" data-auth-social onclick="authSocial('google','login')"><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+        </div>
+        <p class="auth-switch">New to the agency? <button class="link-btn" onclick="go('register')">Create an account &rarr;</button></p>
+        <div class="auth-note"><svg class="icon" viewBox="0 0 24 24" style="color:var(--green)"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>On a shared terminal? Leave &ldquo;Remember this device&rdquo; off to keep your case files secure.</span></div>
+      </div>
+      <div class="auth-panel-foot mono"><span><svg class="icon" width="11" height="11" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> ENCRYPTED SESSION</span><span class="auth-foot-links">Privacy &middot; Terms &middot; Help</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REGISTER ================= -->
+<section class="screen" id="screen-register">
+  <div class="auth-page">
+    <div class="auth-visual">
+      <div class="auth-photo" aria-hidden="true">
+        <svg viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice" class="auth-art">
+          <defs>
+            <linearGradient id="glowregister" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".55"/><stop offset="1" stop-color="#10b981" stop-opacity=".1"/></linearGradient>
+            <linearGradient id="monregister" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b3b2e"/><stop offset="1" stop-color="#06130f"/></linearGradient>
+          </defs>
+          <g transform="translate(0,-120)">
+          <rect x="90" y="250" width="430" height="5" rx="2" fill="url(#glowregister)"/>
+          <rect x="30" y="360" width="250" height="190" rx="6" fill="url(#monregister)" stroke="#1f6f57" stroke-opacity=".6"/>
+          <rect x="300" y="380" width="230" height="170" rx="6" fill="url(#monregister)" stroke="#1f6f57" stroke-opacity=".6"/>
+          <g stroke="#34d399" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"><path d="M48 385h90M48 402h150M48 419h70M48 436h130M48 453h110M48 470h160M48 487h80M48 504h140M318 405h80M318 422h130M318 439h60M318 456h110M318 473h90M318 490h120"/></g>
+          <rect x="425" y="190" width="38" height="70" rx="3" fill="none" stroke="#22d3ee" stroke-opacity=".7" stroke-width="3"/>
+          <path d="M392 640c0-70 40-120 100-120s100 50 100 120v260H392z" fill="#05070a"/>
+          <ellipse cx="492" cy="500" rx="78" ry="14" fill="#05070a"/>
+          <path d="M430 495c4-40 28-62 62-62s58 22 62 62z" fill="#05070a"/>
+          </g>
+        </svg>
+      </div>
+      <div class="auth-shade"></div>
+      <div class="auth-visual-top"><div class="logo" onclick="go('landing')"><span class="logo-mark">::CQ</span><span class="logo-name">CASEQUERY</span></div><span class="mono auth-est">EST. 2026</span></div>
+      <div class="auth-visual-bottom">
+        <span class="mono auth-wait"><i></i>THE GRID IS WAITING</span>
+        <h2>Every case needs<br>a sharp mind.</h2>
+        <p>Build your detective identity. Follow the evidence, break the code, and earn your place in the agency.</p>
+        <div class="auth-tracks">
+          <div class="auth-track"><svg class="icon" viewBox="0 0 24 24" style="color:var(--green)"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg><b>SQL Detective</b><span>Find the story in the data.</span></div>
+          <div class="auth-track"><svg class="icon" viewBox="0 0 24 24" style="color:var(--blue-2)"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M9 7a3 3 0 0 1 6 0M4 13h4M16 13h4M5 7l3 3M19 7l-3 3M5 19l3-3M19 19l-3-3"/></svg><b>Bug Hunter</b><span>Find the fault in the code.</span></div>
+        </div>
+        <div class="auth-visual-foot mono"><span>CASEQUERY / DIGITAL CRIMES UNIT</span><span>SECURE ACCESS</span></div>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-panel-top mono"><span>IDENTITY PORTAL</span><button class="auth-back" onclick="go('landing')">&larr; Back to home</button></div>
+      <div class="auth-panel-main">
+        <span class="mono auth-eyebrow">NEW AGENT / REGISTRATION</span>
+        <h1 class="auth-h1">Create your identity</h1>
+        <p class="auth-lead">Your first case is one step away.</p>
+        <div class="auth-gate" id="registerGate" hidden><svg class="icon" width="18" height="18" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><p id="registerGateText"></p></div>
+        <form id="registerForm" onsubmit="return submitAuth(event,'register')" novalidate>
+          <label class="field"><span>Agent alias</span><div class="input"><input id="registerName" type="text" maxlength="20" autocomplete="nickname" placeholder="Choose your agent name"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div><small>3&ndash;20 characters. This name appears on the leaderboard.</small></label>
+          <label class="field"><span>Email address</span><div class="input"><input id="registerEmail" type="email" autocomplete="email" placeholder="you@example.com"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div></label>
+          <label class="field"><span>Password</span><div class="input"><input id="registerPass" type="password" autocomplete="new-password" placeholder="Create a strong password"><button type="button" class="eye" onclick="togglePass('registerPass',this)" aria-label="Show password"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><small>Use 12+ characters with a number and a symbol.</small></label>
+          <label class="field"><span>Confirm password</span><div class="input"><input id="registerPass2" type="password" autocomplete="new-password" placeholder="Re-enter your password"><button type="button" class="eye" onclick="togglePass('registerPass2',this)" aria-label="Show password"><svg class="icon" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <div class="auth-row"><label class="check"><input type="checkbox" id="registerTerms"><i></i><span>I agree to the <u>Terms of Service</u> and <u>Privacy Policy</u>.</span></label></div>
+          <div class="feedback" id="registerFeedback" role="alert"></div>
+          <button class="auth-submit" type="submit" id="registerSubmit">Create account <span aria-hidden="true">&rarr;</span></button>
+        </form>
+        <div class="auth-or mono"><span>OR CONTINUE WITH</span></div>
+        <div class="auth-social">
+          <button type="button" class="social-btn" data-auth-social onclick="authSocial('github','register')"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>Continue with GitHub</button>
+          <button type="button" class="social-btn" data-auth-social onclick="authSocial('google','register')"><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+        </div>
+        <p class="auth-switch">Already have an identity? <button class="link-btn" onclick="go('login')">Log in &rarr;</button></p>
+        
+      </div>
+      <div class="auth-panel-foot mono"><span><svg class="icon" width="11" height="11" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> ENCRYPTED SESSION</span><span class="auth-foot-links">Privacy &middot; Terms &middot; Help</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STORY SCENE (briefing / epilogue) ================= -->
+<div class="story-overlay" id="storyOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="storyTitle">
+  <div class="story-scene">
+    <div class="story-hud mono"><span id="storyTag"></span><button onclick="storySkip()">Skip &#9656;&#9656;</button></div>
+    <div class="story-place-line mono"><i class="dot"></i><span id="storyPlace"></span></div>
+    <h2 id="storyTitle"></h2>
+    <div class="story-log" id="storyLog" aria-live="polite" onclick="storyAdvance()"></div>
+    <div class="story-foot"><span class="mono" id="storyHint"></span><button class="btn2 solid" id="storyNext" onclick="storyAdvance()">Continue</button></div>
+  </div>
+</div>
+
+<script src="story.js"></script>
+<script src="content.js"></script>
+<script src="ui.js"></script>
+<script src="adaptive.js"></script>
+<script src="custom.js"></script>
+<script src="teacher.js"></script>
+<script src="script.js"></script>
+<script type="module" src="auth.js"></script>
+</body>
+</html>
